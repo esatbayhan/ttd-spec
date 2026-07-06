@@ -1,0 +1,9 @@
+---
+name: All
+icon: 📋
+description: All incomplete tasks, most recently updated first
+---
+not done
+
+sort by updated desc
+sort by creation_date desc

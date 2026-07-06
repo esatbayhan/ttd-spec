@@ -1,0 +1,9 @@
+---
+name: With Unknown Filter
+icon: ⚠️
+description: Example with an unrecognized filter line
+---
+foobar baz quux
+due <= today
+
+sort by due asc

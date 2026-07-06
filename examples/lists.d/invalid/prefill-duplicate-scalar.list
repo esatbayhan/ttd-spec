@@ -1,0 +1,8 @@
+---
+name: Duplicate Scalar Prefill
+description: Lenient parsing — two valid `prefill due` lines; first wins, second ignored
+---
+not done
+
+prefill due today+1
+prefill due today+7

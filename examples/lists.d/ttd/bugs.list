@@ -1,0 +1,10 @@
+---
+name: Bugs
+icon: 🐛
+description: Bug tasks for this project
+---
+project includes {{dir}}
+context includes bug
+
+sort by priority desc
+sort by due asc

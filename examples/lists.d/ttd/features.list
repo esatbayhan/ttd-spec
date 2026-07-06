@@ -1,0 +1,10 @@
+---
+name: Features
+icon: ✨
+description: Feature tasks for this project
+---
+project includes {{dir}}
+context includes feat
+
+sort by priority desc
+sort by due asc

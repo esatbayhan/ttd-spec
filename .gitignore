@@ -1,0 +1,8 @@
+# Tools
+.claude/
+docs/superpowers/
+.superpowers/
+.worktrees
+
+# macOS
+.DS_Store

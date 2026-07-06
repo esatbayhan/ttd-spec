@@ -1,0 +1,13 @@
+---
+name: New Bug
+icon: 🐞
+description: Template for filing bugs against this project; prefills +{{dir}} and @bug
+---
+project includes {{dir}}
+context includes bug
+not done
+
+sort by creation_date desc
+
+prefill project {{dir}}
+prefill context bug

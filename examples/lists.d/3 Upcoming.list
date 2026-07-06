@@ -1,0 +1,13 @@
+---
+name: Upcoming
+icon: 📆
+description: Tasks due, scheduled, or starting in the future
+---
+due > today
+OR
+scheduled > today
+OR
+starting > today
+
+sort by due asc
+group by due

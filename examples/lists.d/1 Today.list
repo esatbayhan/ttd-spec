@@ -1,0 +1,11 @@
+---
+name: Today
+icon: 📅
+description: Tasks due or scheduled for today
+---
+due <= today
+OR
+scheduled <= today
+
+sort by priority desc
+sort by due asc

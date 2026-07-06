@@ -1,0 +1,7 @@
+---
+name: Out of Range
+description: Invalid because {{dir:2}} escapes beyond lists.d/
+---
+project includes {{dir:2}}
+
+sort by priority desc

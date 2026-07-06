@@ -1,0 +1,10 @@
+---
+name: This Week (Priority)
+icon: 🔥
+description: High priority tasks due within the next 7 days
+---
+due <= today + 7
+priority above C
+
+sort by due asc
+group by priority

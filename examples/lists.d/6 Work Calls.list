@@ -1,0 +1,9 @@
+---
+name: Work Calls
+icon: 📞
+description: Work project tasks in the phone context
+---
+project includes Work
+context includes phone
+
+sort by priority desc

@@ -1,0 +1,13 @@
+---
+name: This Week
+icon: 🗓️
+description: Tasks due within 7 days; new tasks default to due today+7 with priority A
+---
+due <= today + 7
+not done
+
+sort by due asc
+
+prefill priority A
+prefill due today+7
+prefill scheduled today
