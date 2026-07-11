@@ -1,6 +1,6 @@
 # Smart Lists Specification
 
-**Version:** 2.2.1
+**Version:** 3.0.0
 
 Smart lists are user-defined filter views stored as `.list` files in
 the `lists.d/` subdirectory of a todo.txt.d task directory. Frontends
@@ -29,20 +29,22 @@ OR-separator    = "OR" LF ;
 filter-block    = { line } ;
 line            = filter-line | directive-line | prefill-line | comment-line | blank-line ;
 
-filter-line     = comparison | existence | done-filter ;
+filter-line     = comparison | existence | time-existence | done-filter ;
 comparison      = field SP comp-operator SP date-value
                 | field SP priority-operator SP LETTER
                 | field SP text-operator SP text-value ;
 existence       = ( "has" | "no" ) SP field ;
+time-existence  = ( "has time" | "no time" ) SP field ;
 done-filter     = "done" | "not done" ;
 
 comp-operator   = "=" | "<" | "<=" | ">" | ">=" ;
 priority-operator = "=" | "above" | "below" ;
 text-operator   = "includes" | "excludes" ;
 
-date-value      = date-anchor [ SP? ( "+" | "-" ) SP? INTEGER ] ;
+date-value      = date-anchor [ SP? ( "+" | "-" ) SP? INTEGER ] [ SP? time ] ;
 date-anchor     = "today" | DATE ;
 DATE            = DIGIT DIGIT DIGIT DIGIT "-" DIGIT DIGIT "-" DIGIT DIGIT ;
+time            = "T" DIGIT DIGIT ":" DIGIT DIGIT ;
 text-value      = template-var
                 | non-whitespace { SP | non-whitespace } ;
 template-var    = "{{dir}}" | "{{dir:" INTEGER "}}" ;
@@ -146,19 +148,20 @@ Means: `(no due) AND (no scheduled) AND (no starting)`.
 
 ### Date fields
 
-| Field           | Comparison operators     | Existence forms                           |
-|-----------------|--------------------------|-------------------------------------------|
-| `due`           | `=` `<` `<=` `>` `>=`   | `has due`, `no due`                       |
-| `scheduled`     | `=` `<` `<=` `>` `>=`   | `has scheduled`, `no scheduled`           |
-| `starting`      | `=` `<` `<=` `>` `>=`   | `has starting`, `no starting`             |
-| `updated`       | `=` `<` `<=` `>` `>=`   | `has updated`, `no updated`               |
-| `creation_date` | `=` `<` `<=` `>` `>=`   | `has creation_date`, `no creation_date`   |
+| Field           | Comparison operators     | Existence forms                           | Time-refinement forms                     |
+|-----------------|--------------------------|-------------------------------------------|-------------------------------------------|
+| `due`           | `=` `<` `<=` `>` `>=`   | `has due`, `no due`                       | `has time due`, `no time due`             |
+| `scheduled`     | `=` `<` `<=` `>` `>=`   | `has scheduled`, `no scheduled`           | `has time scheduled`, `no time scheduled` |
+| `starting`      | `=` `<` `<=` `>` `>=`   | `has starting`, `no starting`             | `has time starting`, `no time starting`   |
+| `updated`       | `=` `<` `<=` `>` `>=`   | `has updated`, `no updated`               | `has time updated`, `no time updated`     |
+| `creation_date` | `=` `<` `<=` `>` `>=`   | `has creation_date`, `no creation_date`   | `has time creation_date`, `no time creation_date` |
 
 Date values use the grammar:
 
 ~~~
-date_value  = date_anchor [ ( "+" | "-" ) INTEGER ]
+date_value  = date_anchor [ ( "+" | "-" ) INTEGER ] [ time ]
 date_anchor = "today" | YYYY-MM-DD
+time        = "T" HH ":" MM
 ~~~
 
 - `today` — the current date at evaluation time.
@@ -166,9 +169,76 @@ date_anchor = "today" | YYYY-MM-DD
 - `today + 7` — 7 days from now.
 - `today - 14` — 14 days ago.
 - `2026-12-31 - 3` — 3 days before 2026-12-31.
+- `todayT09:00` — today at 9:00 AM (time-aware anchor).
+- `today - 1 T09:00` — yesterday at 9:00 AM.
+- `2026-12-31T18:00` — December 31, 2026 at 6:00 PM.
 
 Spaces around `+` and `-` are optional: `today+7`, `today + 7`, and
-`2026-12-31-3` are all valid.
+`2026-12-31-3` are all valid. Spaces before `T` are optional: `todayT09:00`
+and `today T09:00` are both valid.
+
+### Anchor resolution and comparison mode
+
+An anchor without a `time` component is **date-only**. Comparisons
+against a date-only anchor compare only the date portion (`YYYY-MM-DD`)
+of the task's date value. The time component on the task value, if
+present, is ignored.
+
+An anchor with a `time` component is **time-aware**. Comparisons
+against a time-aware anchor compare the full date+time of the task's
+date value. A task value without time is treated as `T00:00` (start of
+day) for comparison.
+
+| Filter                    | Resolves to            | Comparison mode |
+|---------------------------|------------------------|-----------------|
+| `due = today`             | date `2026-07-11`      | Date-only       |
+| `due <= today`            | date `2026-07-11`      | Date-only       |
+| `due <= today + 7`        | date `2026-07-18`      | Date-only       |
+| `due < today - 1`         | date `2026-07-10`      | Date-only       |
+| `due <= todayT14:00`      | datetime `2026-07-11T14:00` | Date+time  |
+| `due > todayT09:00`       | datetime `2026-07-11T09:00` | Date+time  |
+| `due = 2024-01-15`        | date `2024-01-15`      | Date-only       |
+| `scheduled = 2024-01-15T09:00` | datetime `2024-01-15T09:00` | Date+time |
+| `due > today + 7 T12:00`  | datetime `2026-07-18T12:00` | Date+time  |
+
+**Date-only comparison examples:**
+
+- `due <= today` — matches all tasks due today regardless of time,
+  plus all overdue tasks. A task `due:2024-01-15T10:00` matches on
+  2024-01-15 because only the date portion (`2024-01-15`) is compared.
+- `due < today` — matches tasks due yesterday or earlier. Does NOT
+  match tasks due today (any time).
+- `due = 2024-01-15` — matches both `due:2024-01-15` and
+  `due:2024-01-15T10:00` (date portion equality).
+
+**Time-aware comparison examples:**
+
+- `due <= todayT14:00` — matches tasks due today at or before 2:00 PM.
+  A task `due:2024-01-15` (date-only) is treated as `T00:00` and matches
+  (`00:00 <= 14:00`).
+- `due > todayT09:00` — matches tasks due today after 9:00 AM. A task
+  `due:2024-01-15` (date-only, `T00:00`) does NOT match
+  (`00:00 > 09:00` is false).
+
+### Time-refinement existence filters
+
+Date fields support two additional existence forms:
+
+- `has time <field>` — the date field exists and includes a `THH:MM`
+  component. Implies `has <field>`.
+- `no time <field>` — the date field exists but is date-only (no
+  `THH:MM`). Implies `has <field>`.
+
+`has time` and `no time` only apply to date fields (`due`, `scheduled`,
+`starting`, `updated`, `creation_date`). When applied to non-date fields
+(e.g., `has time project`), implementations ignore the line per lenient
+parsing.
+
+~~~
+has time due
+no time starting
+# Means: task has a due date with time, AND a starting date without time.
+~~~
 
 ### Priority field
 
@@ -274,6 +344,15 @@ Multiple `group by` lines are allowed; the first is the primary grouping.
 All fields: `due`, `scheduled`, `starting`, `updated`, `creation_date`,
 `priority`, `project`, `context`, `description`, `done`.
 
+When grouping by a date field (`due`, `scheduled`, `starting`, `updated`,
+`creation_date`), tasks are grouped by the date portion only
+(`YYYY-MM-DD`). The time component is ignored for group boundaries.
+Tasks on the same calendar day land in the same group regardless of
+their time values.
+
+Within each group, task sort order respects the time component as
+described in FORMAT.md § "Sorting date values."
+
 Directives are global — they apply to the final result set regardless of
 which OR block they appear in. By convention, place directives after all
 filter conditions.
@@ -366,13 +445,14 @@ declared values:
 | `prefill project X`     | `+X` token in description                        |
 | `prefill context X`     | `@X` token in description                        |
 | `prefill priority X`    | `(X) ` prefix                                    |
-| `prefill due V`         | `due:YYYY-MM-DD` tag after resolving V           |
-| `prefill scheduled V`   | `scheduled:YYYY-MM-DD` tag after resolving V     |
-| `prefill starting V`    | `starting:YYYY-MM-DD` tag after resolving V      |
+| `prefill due V`         | `due:YYYY-MM-DD[THH:MM]` tag after resolving V           |
+| `prefill scheduled V`   | `scheduled:YYYY-MM-DD[THH:MM]` tag after resolving V     |
+| `prefill starting V`    | `starting:YYYY-MM-DD[THH:MM]` tag after resolving V      |
 
 Date-value resolution: evaluate `today` (or the literal `YYYY-MM-DD`
 anchor) against the current date, then apply the signed integer offset
-if present.
+if present. If a `THH:MM` time component is included in the prefill value,
+it is preserved in the resolved tag.
 
 Frontends MAY present prefilled values in pre-populated form fields
 rather than as raw todo.txt tokens. On save, the task is serialized
@@ -395,9 +475,14 @@ Prefill values are defaults — the user edits them freely before save.
    - `sort by` or `group by` prefix → directive.
    - `prefill` prefix → prefill declaration.
    - `done` or `not done` → done filter (check before `no` prefix).
+   - `has time` or `no time` prefix → time-refinement existence filter (only valid for date fields; others are ignored per lenient parsing).
    - `has` or `no` prefix → existence filter.
    - Otherwise → comparison filter (split into field, operator, value).
 7. Evaluate: a task matches if any block has all its conditions true.
+   - For date comparisons: if the anchor is date-only (no `time` component),
+     compare only the date portion of the task value. If the anchor has a
+     `time` component, compare the full date+time (treating a missing time
+     on the task value as `T00:00`).
 8. Collect prefill declarations globally across all OR blocks. For
    scalar fields (`priority`, `due`, `scheduled`, `starting`), keep
    the first valid declaration and discard later ones. For list fields

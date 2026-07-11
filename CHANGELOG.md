@@ -5,6 +5,107 @@ This changelog is intended for frontend implementers and coding agents —
 if you're updating a frontend to match a newer spec version, read the
 relevant version section to understand exactly what changed.
 
+## [3.0.0] — 2026-07-11
+
+**Breaking change:** Date values now optionally include time (`THH:MM`).
+
+### Added
+
+- **Optional time on date values:** All date fields (`completion_date`,
+  `creation_date`, `due`, `scheduled`, `starting`, `updated`) now accept
+  an optional `THH:MM` time component separated by `T`. Uses 24-hour
+  format, no seconds, no timezone. Time is always local time.
+  Date-only values (`YYYY-MM-DD`) remain fully valid and unchanged.
+
+- **Sorting rules for dates with time:** Date-only values sort as `T00:00`
+  (start of day). Tasks with time sort after date-only tasks on the
+  same day.
+
+- **Time-refinement existence filters in smart lists:** New `has time <field>`
+  and `no time <field>` filters for date fields. `has time due` matches
+  tasks whose `due` tag includes a `THH:MM` component; `no time due`
+  matches tasks whose `due` tag is date-only.
+
+- **Time-aware date anchors in smart lists:** The `date-value` production
+  accepts an optional `THH:MM` suffix on anchors (`todayT14:00`,
+  `2024-01-15T09:00`, `today + 3 T10:00`). Date-only anchors (without
+  `time`) compare only the date portion of the task value. Time-aware
+  anchors compare the full date+time.
+
+- **Grouping by date fields:** `group by <date-field>` groups by the date
+  portion only (ignoring time). Tasks on the same day land in the same
+  group regardless of time.
+
+- **Local time declaration:** Spec now explicitly states that times are
+  local wall-clock time without timezone. Implementations must not attach
+  or infer a timezone.
+
+- **ROADMAP.md:** New file tracking deferred items (seconds granularity,
+  timezone support, recurring tasks with time).
+
+### Changed
+
+- **`date` grammar in FORMAT.md:** `date` is now `date-only [ time ]`
+  with `date-only = YYYY-MM-DD` and `time = "T" HH ":" MM`.
+- **`date-value` grammar in LISTS.md:** Now accepts optional `time` after
+  the anchor and optional offset.
+- **Lenient parsing table:** New rows for malformed time suffixes
+  (`T2:30`, `T14:30:00`, `T14:30Z`).
+- **Parsing algorithm in LISTS.md:** Step 6 gains `has time` / `no time`
+  classifier. Step 7 gains comparison mode rules (date-only vs date+time).
+
+### Fixed
+
+- **`tag-value` grammar in FORMAT.md:** `tag-value` now allows colon
+  characters (`non-whitespace+` instead of `non-whitespace-non-colon+`)
+  so that time-bearing values like `due:2024-04-15T17:00` can be parsed
+  as tags. Values containing `:` (e.g., `time:14:30`) are now valid
+  general tags.
+- **`date-value` grammar in LISTS.md:** Added `SP?` around `+`/`-` offset
+  operators to match the prose description.
+- **`updated` recommendation in FORMAT.md:** Updated to acknowledge the
+  optional time component.
+- **ROADMAP.md:** Removed "Prefill with time" entry — the `date-value`
+  grammar already supports time in prefill values for date fields.
+- **Directory trees:** Made tree diagrams consistent across FORMAT.md,
+  README.md, and LISTS.md. Added directory tree to examples/README.md.
+- **Missing fixtures:** Added `valid/tag-starting-with-time.txt`,
+  `edge-cases/duplicate-date-key-with-time.txt`, and
+  `edge-cases/malformed-first-key-blocks-valid-second-with-time.txt`.
+  Renamed `edge-cases/time-with-two-colons-not-a-tag.txt` to
+  `edge-cases/general-tag-with-colon-in-value.txt` to reflect the
+  updated `tag-value` grammar.
+
+### Migration guide for frontends
+
+1. **Date parsing:** Accept `YYYY-MM-DD[THH:MM]` in all date positions.
+   Reject malformed time suffixes per lenient parsing rules (hour not
+   two digits, seconds present, timezone suffix present).
+
+2. **Date comparison:** When comparing dates, treat missing time as
+   `T00:00` for sorting. For smart list comparisons, check whether the
+   anchor is date-only or time-aware; compare accordingly.
+
+3. **Smart list date-value:** Parse optional `THH:MM` after the anchor
+   and optional offset. Determine comparison mode from the presence of
+   `time` in the anchor.
+
+4. **Existence filters:** Add `has time <field>` / `no time <field>`
+   classifiers for date fields only. Ignore when applied to non-date
+   fields per lenient parsing.
+
+5. **Grouping:** Group by date portion only; ignore time component.
+
+6. **Display:** Format dates with time as `YYYY-MM-DD HH:MM` (or
+   locale-appropriate) in UI. The raw format in files is
+   `YYYY-MM-DDTHH:MM`.
+
+7. **Notifications/reminders:** Frontends that support
+   notifications/reminders SHOULD use the time component when present
+   to schedule alerts at the specified local time.
+
+---
+
 ## [2.2.1] — 2026-05-29
 
 ### Added

@@ -8,6 +8,61 @@ This directory contains fixture files for testing todo.txt.d format implementati
 
 Both `valid/` and `edge-cases/` are spec-compliant directories: they contain only `.txt` files and a `done.txt.d/` subdirectory. `invalid/` contains files with malformed task content that triggers lenient parsing; the directory structure itself is not special.
 
+~~~
+examples/
+├── valid/
+│   ├── creation-date-no-priority.txt
+│   ├── creation-date-with-time.txt
+│   ├── done.txt.d/
+│   │   ├── completed-basic.txt
+│   │   ├── completed-with-both-dates.txt
+│   │   └── completed-with-time.txt
+│   ├── priority-creation-date-description.txt
+│   ├── tag-due.txt
+│   ├── tag-due-with-time.txt
+│   ├── tag-scheduled.txt
+│   ├── tag-scheduled-with-time.txt
+│   ├── tag-starting.txt
+│   ├── tag-updated.txt
+│   ├── tag-updated-with-time.txt
+│   └── ...
+├── edge-cases/
+│   ├── done.txt.d/
+│   │   └── completed-with-metadata.txt
+│   ├── duplicate-date-key.txt
+│   ├── general-tag-with-colon-in-value.txt
+│   └── ...
+├── invalid/
+│   ├── creation-date-malformed-time.txt
+│   ├── due-key-malformed-time-hour.txt
+│   ├── due-key-malformed-time-seconds.txt
+│   ├── due-key-malformed-time-timezone.txt
+│   └── ...
+└── lists.d/
+    ├── 1 Today.list
+    ├── 2 Inbox.list
+    ├── 3 Upcoming.list
+    ├── 4 All.list
+    ├── 5 High Priority This Week.list
+    ├── 6 Work Calls.list
+    ├── 7 Work Inbox.list
+    ├── 8 This Week.list
+    ├── 9 Year End.list
+    ├── 10 Today Until Noon.list
+    ├── 11 Evening Tasks.list
+    ├── invalid/
+    │   ├── dir-out-of-range.list
+    │   ├── empty-body.list
+    │   ├── missing-name.list
+    │   ├── prefill-duplicate-scalar.list
+    │   ├── prefill-malformed-date.list
+    │   └── prefill-unknown-field.list
+    └── ttd/
+        ├── bugs.list
+        ├── features.list
+        └── new-bug.list
+~~~
+
 ## File Index
 
 | File | Category | Spec Rule |
@@ -23,6 +78,12 @@ Both `valid/` and `edge-cases/` are spec-compliant directories: they contain onl
 | `valid/tag-scheduled.txt` | valid | tags: `scheduled:YYYY-MM-DD` (also contains `due:`) |
 | `valid/tag-starting.txt` | valid | tags: `starting:YYYY-MM-DD` (also contains `due:`) |
 | `valid/tag-updated.txt` | valid | tags: `updated:YYYY-MM-DD` (also contains `due:`) |
+| `valid/tag-due-with-time.txt` | valid | tags: `due:YYYY-MM-DDTHH:MM` with optional time |
+| `valid/tag-scheduled-with-time.txt` | valid | tags: `scheduled:YYYY-MM-DDTHH:MM` |
+| `valid/tag-updated-with-time.txt` | valid | tags: `updated:YYYY-MM-DDTHH:MM` |
+| `valid/tag-starting-with-time.txt` | valid | tags: `starting:YYYY-MM-DDTHH:MM` with optional time |
+| `valid/creation-date-with-time.txt` | valid | creation_date: `YYYY-MM-DDTHH:MM` with time at start of line |
+| `valid/done.txt.d/completed-with-time.txt` | valid | done: `x` prefix with completion date including time |
 | `valid/multiple-tags.txt` | valid | multiple defined date tags in one task |
 | `valid/no-metadata.txt` | valid | plain description with no structured fields |
 | `valid/project-at-start-of-description.txt` | valid | projects: `+token` at the very start of description (no preceding space) |
@@ -33,14 +94,20 @@ Both `valid/` and `edge-cases/` are spec-compliant directories: they contain onl
 | `edge-cases/plus-sign-in-math.txt` | edge-case | projects: `+` not preceded by space is not a project |
 | `edge-cases/priority-z.txt` | edge-case | priority: `Z` is a valid priority (full A–Z range) |
 | `edge-cases/description-starts-with-x-not-complete.txt` | edge-case | done: `x` not followed by a space is not a completion marker |
-| `edge-cases/time-with-two-colons-not-a-tag.txt` | edge-case | tags: token whose value contains `:` is not a valid tag |
+| `edge-cases/general-tag-with-colon-in-value.txt` | edge-case | tags: general tag (`time:HH:MM`) with colon in value is a valid tag since v3.0.0; not a defined date-value key |
 | `edge-cases/duplicate-date-key.txt` | edge-case | duplicate keys: first valid occurrence is parsed; second stays in description |
 | `edge-cases/malformed-first-key-blocks-valid-duplicate.txt` | edge-case | duplicate keys: malformed first occurrence consumes the key; subsequent valid-looking occurrence stays in description |
+| `edge-cases/duplicate-date-key-with-time.txt` | edge-case | duplicate keys: first time-bearing `due:` is parsed; second time-bearing `due:` stays in description |
+| `edge-cases/malformed-first-key-blocks-valid-second-with-time.txt` | edge-case | duplicate keys: malformed first time-bearing `due:` (hour not two digits) consumes the key; valid-looking second `due:` stays in description |
 | `edge-cases/done.txt.d/completed-with-metadata.txt` | edge-case | done: completion_date, creation_date, project, context, and tag all present |
 | `invalid/priority-lowercase.txt` | invalid | lenient parsing: lowercase `(b)` not parsed as priority; stays in description |
 | `invalid/priority-not-at-start.txt` | invalid | lenient parsing: `(A)` not at start of line; not parsed as priority |
-| `invalid/due-key-non-date-value.txt` | invalid | lenient parsing: `due` is a defined date-value key; `next-week` is not `YYYY-MM-DD`; token stays in description |
+| `invalid/due-key-non-date-value.txt` | invalid | lenient parsing: `due` is a defined date-value key; `next-week` is not a valid date; token stays in description |
+| `invalid/due-key-malformed-time-hour.txt` | invalid | lenient parsing: `due` is a defined date-value key; `T2:30` hour not two digits; token stays in description |
+| `invalid/due-key-malformed-time-seconds.txt` | invalid | lenient parsing: `due` is a defined date-value key; `T14:30:00` seconds present; token stays in description |
+| `invalid/due-key-malformed-time-timezone.txt` | invalid | lenient parsing: `due` is a defined date-value key; `T14:30Z` timezone suffix; token stays in description |
 | `invalid/due-key-partial-date.txt` | invalid | lenient parsing: `due:2024-13` does not match `YYYY-MM-DD` pattern; token stays in description |
+| `invalid/creation-date-malformed-time.txt` | invalid | lenient parsing: creation date `2024-01-15T2:30` hour not two digits; token stays in description |
 | `invalid/completion-marker-uppercase.txt` | invalid | lenient parsing: uppercase `X` not a completion marker; parsed as incomplete task |
 | `invalid/completion-date-missing.txt` | invalid | lenient parsing: `x` without a date; parsed as incomplete task |
 | `invalid/creation-date-wrong-format.txt` | invalid | lenient parsing: `01-15-2024` is not `YYYY-MM-DD` format (year must come first); token stays in description |
@@ -116,6 +183,8 @@ Fixtures exercise:
 | `lists.d/8 This Week.list` | valid | prefill: scalar priority and date-value prefill |
 | `lists.d/9 Year End.list` | valid | prefill: absolute `YYYY-MM-DD` anchor with negative offset (filter + prefill) |
 | `lists.d/ttd/new-bug.list` | valid | prefill: `{{dir}}` template variable in prefill value |
+| `lists.d/10 Today Until Noon.list` | valid | time-aware: `due <= todayT12:00` and `scheduled <= todayT12:00` with OR, sort directive |
+| `lists.d/11 Evening Tasks.list` | valid | time-refinement: `has time due` and `has time scheduled` with OR, sort and group directives |
 | `lists.d/invalid/prefill-unknown-field.list` | invalid | lenient parsing: unknown `prefill` field ignored; valid prefill still applies |
 | `lists.d/invalid/prefill-malformed-date.list` | invalid | lenient parsing: malformed prefill `date-value` discarded; does NOT consume first-wins slot |
 | `lists.d/invalid/prefill-duplicate-scalar.list` | invalid | lenient parsing: duplicate valid scalar prefill — first wins, second ignored |

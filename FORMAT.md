@@ -1,6 +1,6 @@
 # todo.txt.d Format Specification
 
-**Version:** 2.2.1
+**Version:** 3.0.0
 
 ## Grammar
 
@@ -20,7 +20,9 @@ LETTER          = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I"
                 | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R"
                 | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z" ;
 
-date            = DIGIT DIGIT DIGIT DIGIT "-" DIGIT DIGIT "-" DIGIT DIGIT ;
+date            = date-only [ time ] ;
+date-only       = DIGIT DIGIT DIGIT DIGIT "-" DIGIT DIGIT "-" DIGIT DIGIT ;
+time            = "T" DIGIT DIGIT ":" DIGIT DIGIT ;
 completion-date = date ;
 creation-date   = date ;
 DIGIT           = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
@@ -40,7 +42,7 @@ project-token            = ( SP | start-of-description ) "+" non-whitespace+ ;
 context-token            = ( SP | start-of-description ) "@" non-whitespace+ ;
 tag-token                = ( SP | start-of-description ) tag-key ":" tag-value ;
 tag-key                  = non-whitespace-non-colon+ ;
-tag-value                = non-whitespace-non-colon+ ;
+tag-value                = non-whitespace+ ;
 non-whitespace-non-colon = (* any character except SP, TAB, CR, LF, ":" *) ;
 ~~~
 
@@ -55,23 +57,27 @@ A parsed task has the following fields:
 | Field             | Type                  | Notes |
 |-------------------|-----------------------|-------|
 | `done`            | bool                  | `true` when line starts with `x ` followed by a valid date |
-| `completion_date` | `YYYY-MM-DD` \| null  | Present only when `done` is `true` |
+| `completion_date` | `YYYY-MM-DD[THH:MM]` \| null  | Present only when `done` is `true` |
 | `priority`        | char `A`–`Z` \| null  | Present only when `done` is `false` |
-| `creation_date`   | `YYYY-MM-DD` \| null  | Optional; present in both complete and incomplete tasks |
+| `creation_date`   | `YYYY-MM-DD[THH:MM]` \| null  | Optional; present in both complete and incomplete tasks |
 | `description`     | string                | Full remainder after structured prefix fields, unchanged; always a string (never null); empty string `""` when no description text is present |
 | `projects`        | list\<string\>        | `+token` values (without `+`), in order of appearance |
 | `contexts`        | list\<string\>        | `@token` values (without `@`), in order of appearance |
 | `tags`            | map\<string, string\> | `key:value` pairs; first occurrence of each key only |
 
-All date values use the format `YYYY-MM-DD`.
+All date values use the format `YYYY-MM-DD[THH:MM]`. The time component is optional. When
+present, it uses 24-hour format (two-digit hour and minute, separated from the date by `T`).
 Date validation (e.g. rejecting month 13) is left to the implementation.
+
+Time is always local time. The format does not carry timezone information. Implementations
+must not attach or infer a timezone — the time means "the user's local wall clock time."
 
 ## Field Rules
 
 ### done
 
 A task is complete when its first two characters are lowercase `x` followed
-by a single space, and the next token is a valid `YYYY-MM-DD` date.
+by a single space, and the next token is a valid date.
 If either condition is not met, the line is parsed as an incomplete task.
 
 ~~~
@@ -84,12 +90,16 @@ x Call Mom                 → done: false  (no date after x; parsed as incomple
 ### completion_date
 
 Appears directly after `x `, before any other field.
-Must match `YYYY-MM-DD` exactly.
+Must match the date format (date-only or with optional time).
 
 ~~~
 x 2024-01-15 Call Mom
   ^^^^^^^^^^
   completion_date = "2024-01-15"
+
+x 2024-01-15T09:30 Call Mom
+  ^^^^^^^^^^^^^^^^^^
+  completion_date = "2024-01-15T09:30"
 
 x 2024-01-15 2024-01-10 Call Mom
   ^^^^^^^^^^  ^^^^^^^^^^
@@ -97,7 +107,7 @@ x 2024-01-15 2024-01-10 Call Mom
   _date        _date
 ~~~
 
-If the token after `x ` is not a valid `YYYY-MM-DD` date, the line is parsed as an incomplete task
+If the token after `x ` is not a valid date, the line is parsed as an incomplete task
 and `completion_date` is not set (see `done` field rule).
 
 ### priority
@@ -118,11 +128,11 @@ task (A) description       → not a priority (not at start of line); token stay
 
 Appears after priority (if any), or at the start of the line (if no priority).
 In completed tasks, appears after the completion date.
-Must match `YYYY-MM-DD` exactly.
+Must match the date format (date-only or with optional time).
 
 ~~~
 2024-01-15 Call Mom                      → creation_date: "2024-01-15"
-(A) 2024-01-15 Call Mom                  → creation_date: "2024-01-15"
+(A) 2024-01-15T10:00 Call Mom            → creation_date: "2024-01-15T10:00"
 x 2024-01-15 2024-01-10 Review PR        → creation_date: "2024-01-10"
 (A) Call Mom 2024-01-15                  → creation_date: null  (wrong position)
 (A) 01-15-2024 Call Mom                  → creation_date: null  (wrong format; token stays in description)
@@ -164,43 +174,58 @@ Email soandso@example.com                  → contexts: []  (@ preceded by non-
 ### tags
 
 A token preceded by a space or appearing at the start of the description,
-containing exactly one colon, where neither the key (before the colon) nor
-the value (after the colon) is empty or contains a colon or whitespace.
+containing at least one colon, where the first colon separates the key from
+the value. The key must not be empty or contain a colon or whitespace.
+The value must not be empty or contain whitespace.
 
 ~~~
 Submit tax return due:2024-04-15           → tags: {"due": "2024-04-15"}
+Submit report due:2024-04-15T17:00         → tags: {"due": "2024-04-15T17:00"}
 Prepare report scheduled:2024-03-20        → tags: {"scheduled": "2024-03-20"}
 Review goals updated:2024-03-20            → tags: {"updated": "2024-03-20"}
-Meeting at time:12:30                      → tags: {}  (value "12:30" contains a colon; token stays in description)
+Meeting at time:12:30                      → tags: {"time": "12:30"} (general tag; not a defined date-value key)
 ~~~
 
 Defined tag keys and their value formats:
 
 | Key         | Value format | Meaning |
 |-------------|--------------|---------|
-| `due`       | `YYYY-MM-DD` | Deadline — must be completed no later than this date |
-| `scheduled` | `YYYY-MM-DD` | Date on which the task is scheduled |
-| `starting`  | `YYYY-MM-DD` | Earliest date the task becomes relevant or actionable |
-| `updated`   | `YYYY-MM-DD` | Date the task was last modified or reviewed |
+| `due`       | `YYYY-MM-DD[THH:MM]` | Deadline — must be completed no later than this date |
+| `scheduled` | `YYYY-MM-DD[THH:MM]` | Date on which the task is scheduled |
+| `starting`  | `YYYY-MM-DD[THH:MM]` | Earliest date the task becomes relevant or actionable |
+| `updated`   | `YYYY-MM-DD[THH:MM]` | Date the task was last modified or reviewed |
 
-For defined date-value tag keys, if the value does not match `YYYY-MM-DD` exactly,
-the token is not parsed as a tag (see Lenient Parsing).
+For defined date-value tag keys, if the value does not match the date format
+(date-only or with optional time) exactly, the token is not parsed as a tag
+(see Lenient Parsing).
 
 ### Recommended frontend behavior for `updated`
 
 This section is a recommendation, not a requirement. Tasks without an
 `updated` tag are valid.
 
-- Frontends SHOULD set `updated:YYYY-MM-DD` to today's date when any
+- Frontends SHOULD set `updated:YYYY-MM-DD` (or `updated:YYYY-MM-DDTHH:MM` with current time) to today's date when any
   task field is modified.
 - Frontends SHOULD provide a quick action (swipe gesture, keyboard
-  shortcut, or button) to set `updated` to today's date without
+  shortcut, or button) to set `updated` to today's date (and optionally
+  the current local time) without
   otherwise modifying the task. This enables periodic review workflows
   where a user can cycle through all tasks and confirm each is still
   relevant.
 
 This follows the same optionality model as `creation_date` — useful
 when present, but never required.
+
+### Sorting date values
+
+When sorting by a date field (e.g., `sort by due asc` in smart lists, or
+any frontend-managed sort), date-only values are treated as `T00:00` (start
+of day). In ascending order:
+
+- `due:2024-01-15` sorts before `due:2024-01-15T09:00`
+- `due:2024-01-15T09:00` sorts before `due:2024-01-15T14:30`
+- Two date-only tasks for the same day are equal (tiebreak is
+  implementation-defined or falls to the next `sort by` directive).
 
 ## Parsing Rules
 
@@ -215,7 +240,11 @@ Parsing continues to the next line.
 
 | Malformed input              | Behavior |
 |------------------------------|----------|
-| `due:next-week`              | `due` is a defined date-value key; `next-week` is not `YYYY-MM-DD`; token stays in description |
+| `due:next-week`              | `due` is a defined date-value key; `next-week` is not a valid date; token stays in description |
+| `due:2024-01-15T2:30`        | `due` is a defined date-value key; time hour is not two digits; token stays in description |
+| `due:2024-01-15T14:30:00`    | `due` is a defined date-value key; seconds are not valid; token stays in description |
+| `due:2024-01-15T14:30Z`      | `due` is a defined date-value key; timezone suffix is not valid; token stays in description |
+| `(A) 2024-01-15T2:30 task`   | `2024-01-15T2:30` not a valid date (hour not two digits); token stays in description |
 | `(b) task`                   | prefix `(b)` not a priority; stays in description |
 | `x Call Mom`                 | Not a complete task (no date after `x`); parsed as incomplete |
 | `(A) 01-15-2024 task`        | `01-15-2024` not a valid date format; token stays in description |

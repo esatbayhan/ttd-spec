@@ -212,17 +212,18 @@ Both `key` and `value` must consist of non-whitespace characters, which are not 
 
 ### Date keys
 
-The following date keys are defined by this specification. All date values **must** use the `YYYY-MM-DD` format. Relative or human-readable values (e.g. `today`, `next week`, `tomorrow`) are not valid — implementations must not accept or produce them.
+The following date keys are defined by this specification. All date values **must** use the `YYYY-MM-DD[THH:MM]` format. The time component is optional. When present, it uses 24-hour format separated by `T` (e.g., `due:2024-04-15T17:00`). Time is always local wall-clock time — no timezone. Relative or human-readable values (e.g. `today`, `next week`, `tomorrow`) are not valid — implementations must not accept or produce them.
 
-#### `due:YYYY-MM-DD`
+#### `due:YYYY-MM-DD[THH:MM]`
 
 The deadline for the task — it should be completed no later than this date.
 
 ```
 (A) 2024-01-15 Submit tax return due:2024-04-15
+(A) 2024-01-15 Submit report due:2024-06-01T17:00
 ```
 
-#### `scheduled:YYYY-MM-DD`
+#### `scheduled:YYYY-MM-DD[THH:MM]`
 
 The date on which the task is scheduled.
 
@@ -230,7 +231,7 @@ The date on which the task is scheduled.
 2024-03-01 Prepare quarterly report scheduled:2024-03-20 due:2024-03-31
 ```
 
-#### `starting:YYYY-MM-DD`
+#### `starting:YYYY-MM-DD[THH:MM]`
 
 The earliest date on which the task becomes relevant or actionable.
 
@@ -238,7 +239,7 @@ The earliest date on which the task becomes relevant or actionable.
 Buy birthday gift for Alice starting:2024-06-01 due:2024-06-10
 ```
 
-#### `updated:YYYY-MM-DD`
+#### `updated:YYYY-MM-DD[THH:MM]`
 
 The date the task was last modified or reviewed. Frontends are encouraged
 to set this automatically on modification and to provide a quick action
@@ -260,7 +261,6 @@ Tasks are stored as `.txt` files inside a `todo.txt.d/` directory.
 todo.txt.d/
 ├── call-mom.txt
 ├── buy-groceries.txt
-├── schedule-pickup.txt
 ├── lists.d/
 │   ├── 1 Today.list
 │   ├── 2 Inbox.list
@@ -269,8 +269,7 @@ todo.txt.d/
 │   │   └── features.list
 │   └── ...
 └── done.txt.d/
-    ├── fix-bike.txt
-    └── pay-bills.txt
+    └── fix-bike.txt
 ```
 
 ### File content
